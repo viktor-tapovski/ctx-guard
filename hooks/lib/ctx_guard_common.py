@@ -47,6 +47,14 @@ CODEX_SHELL_TOOLS = {"exec_command", "shell", "local_shell"}
 ANTIGRAVITY_TOOLS = {"run_command": "Bash"}
 ANTIGRAVITY_ARGS = {"CommandLine": "command"}
 
+# Oh My Pi (omp) exposes its native tools under an MCP prefix; map them to the
+# Claude tool names the hooks match on so compression/bounding still fire.
+OMP_TOOLS = {
+    "mcp__custom-tools__bash": "Bash",
+    "mcp__custom-tools__read": "Read",
+    "mcp__custom-tools__grep": "Grep",
+}
+
 STATE_DIR = os.environ.get(
     "CTX_GUARD_STATE_DIR", f"/tmp/ctx-guard-{os.getuid()}/state"
 )
@@ -129,6 +137,7 @@ def normalize_tool_call(payload: dict) -> tuple[str, dict]:
     tool_name = get_field(payload, "tool_name", "toolName", default="") or ""
     if AGENT == CODEX and tool_name in CODEX_SHELL_TOOLS:
         tool_name = "Bash"
+    tool_name = OMP_TOOLS.get(tool_name, tool_name)
     tool_args = get_field(payload, "tool_input", "toolArgs", default={})
     if isinstance(tool_args, str):
         try:

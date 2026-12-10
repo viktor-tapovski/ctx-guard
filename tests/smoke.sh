@@ -822,7 +822,7 @@ if python3 - "$FAKE_HOME/.claude/settings.json" <<'PY'
 import json, sys
 with open(sys.argv[1]) as f:
     entries = json.load(f)["hooks"]["PreToolUse"]
-sys.exit(0 if any(e["matcher"] == "Read|Grep" and "pre_tool_bound.py" in h["command"]
+sys.exit(0 if any(e["matcher"] == "Read|Grep|mcp__custom-tools__read|mcp__custom-tools__grep" and "pre_tool_bound.py" in h["command"]
                   for e in entries for h in e["hooks"]) else 1)
 PY
 then
