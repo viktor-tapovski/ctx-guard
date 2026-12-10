@@ -354,8 +354,8 @@ def hook_command(agent, script):
     path = os.path.join(dest, "hooks", script)
     return f"CTX_GUARD_AGENT={agent} {shlex.quote(python_bin)} {shlex.quote(path)}"
 
-add("PreToolUse",       "Bash", hook_command("claude-code", "pre_bash_rewrite.py"))
-add("PreToolUse",       "Read|Grep", hook_command("claude-code", "pre_tool_bound.py"))
+add("PreToolUse",       "Bash|mcp__custom-tools__bash", hook_command("claude-code", "pre_bash_rewrite.py"))
+add("PreToolUse",       "Read|Grep|mcp__custom-tools__read|mcp__custom-tools__grep", hook_command("claude-code", "pre_tool_bound.py"))
 add("PostToolUse",      "*",    hook_command("claude-code", "context_monitor.py"))
 add("UserPromptSubmit", "",     hook_command("claude-code", "auto_delegate.py"))
 
