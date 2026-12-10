@@ -139,6 +139,40 @@ _PIP_VERSION_SEPARATORS = ("===", "==", "!=", "~=", ">=", "<=", ">", "<")
 # install command's own arguments -- not tokens from the next command.
 _COMPOUND_SEPARATOR = re.compile(r"\s*(?:;|\|\||&&|&|\|)\s*")
 
+# Shell redirects ("2>&1", "> log", "&>/dev/null", "<<< x") are not package
+# arguments. They are stripped before the compound split, which would
+# otherwise cut "2>&1" at its "&" and leave "2>" behind as a package name.
+# An fd duplication (">&1", "2>&-") takes no target word; every other
+# redirect takes one, quoted or not.
+_REDIRECT = re.compile(
+    r"(?:\d+|&)?[<>]&(?:\d+-?|-)(?![^\s;&|<>])"
+    r"|(?:\d+|&)?(?:>>|>\||<<<|<<-|<<|<>|>&|>|<)\s*(?:\"[^\"]*\"|'[^']*'|[^\s;&|<>\"'])*"
+)
+
+
+def _strip_redirects(tail: str) -> str:
+    """Drop unquoted shell redirects from tail, keeping quoted text intact,
+    so pip install "requests>=2.31" still reads as a pinned requirement."""
+    out = []
+    quote = None
+    i = 0
+    while i < len(tail):
+        ch = tail[i]
+        if quote:
+            if ch == quote:
+                quote = None
+        elif ch in "\"'":
+            quote = ch
+        elif ch in "<>" or ((ch.isdigit() or ch == "&") and (i == 0 or tail[i - 1].isspace())):
+            match = _REDIRECT.match(tail, i)
+            if match:
+                out.append(" ")
+                i = match.end()
+                continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
 
 @dataclasses.dataclass
 class PackageSpec:
@@ -199,7 +233,7 @@ def detect_install_command(cmd: str):
         if not match:
             continue
         head = " ".join(stripped[: match.start(1)].split())
-        tail = match.group(1).strip()
+        tail = _strip_redirects(match.group(1)).strip()
         tail = _COMPOUND_SEPARATOR.split(tail, maxsplit=1)[0]
         try:
             tokens = shlex.split(tail)

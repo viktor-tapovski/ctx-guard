@@ -123,6 +123,45 @@ class TestDetectInstallCommand(unittest.TestCase):
         self.assertEqual(result.packages[0].name, "left-pad")
         self.assertEqual(len(result.packages), 1)
 
+    def test_redirects_not_treated_as_packages(self):
+        for cmd in (
+            "npm install -g @openai/codex 2>&1",
+            "npm install left-pad 2>&1 | tail -5",
+            "npm install left-pad > install.log",
+            "npm install left-pad >install.log 2>&1",
+            "npm install left-pad >> install.log",
+            "npm install left-pad &> /dev/null",
+            "npm install left-pad &>>install.log",
+            "npm install left-pad 2>/dev/null",
+            "npm install left-pad 2> /dev/null",
+            "npm install left-pad 1>&2",
+            "npm install left-pad 2>&-",
+            "npm install left-pad >| install.log",
+            "npm install left-pad < /dev/null",
+            "npm install left-pad <<< y",
+            "npm install left-pad >\"my log.txt\"",
+        ):
+            with self.subTest(cmd=cmd):
+                result = pic.detect_install_command(cmd)
+                self.assertEqual([p.name for p in result.packages], ["left-pad"] if "codex" not in cmd else ["@openai/codex"])
+
+    def test_redirect_between_packages_keeps_both(self):
+        result = pic.detect_install_command("npm install foo 2>&1 bar")
+        self.assertEqual([p.name for p in result.packages], ["foo", "bar"])
+
+    def test_quoted_pip_specifier_is_not_a_redirect(self):
+        result = pic.detect_install_command('pip install "requests>=2.31" \'urllib3<3\'')
+        self.assertEqual([(p.name, p.pinned) for p in result.packages], [("requests", True), ("urllib3", True)])
+
+    def test_unquoted_pip_specifier_is_a_redirect(self):
+        # the shell reads ">=2.31" as "write stdout to the file =2.31"
+        result = pic.detect_install_command("pip install requests>=2.31")
+        self.assertEqual([(p.name, p.pinned) for p in result.packages], [("requests", False)])
+
+    def test_package_name_with_digits_untouched(self):
+        result = pic.detect_install_command("npm install 7zip-bin d3 2>&1")
+        self.assertEqual([p.name for p in result.packages], ["7zip-bin", "d3"])
+
     def test_npx_wrapped_tool_args_not_treated_as_packages(self):
         result = pic.detect_install_command("npx jest tests/foo.test.ts")
         self.assertEqual(len(result.packages), 1)
