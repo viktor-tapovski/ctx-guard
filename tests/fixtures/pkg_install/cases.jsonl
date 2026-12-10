@@ -103,3 +103,6 @@
 {"category": "offline", "ecosystem": "pip", "command": "pip install reqests", "expected": "warn", "reason": "typosquat while registry is unreachable: offline distance check still fires", "registry_offline": true}
 {"category": "offline", "ecosystem": "npm", "command": "npm install lodash@4.17.21", "expected": "allow", "reason": "legit pinned install while registry is unreachable", "registry_offline": true}
 {"category": "offline", "ecosystem": "pip", "command": "pip install fastapi-auth-utils==0.1.0", "expected": "allow", "reason": "hallucinated name while registry is unreachable: fails open by design, not catchable offline", "registry_offline": true}
+{"category": "legit", "ecosystem": "npm", "command": "npm install react@18.3.1 2>&1 | tail -5", "expected": "allow", "reason": "stderr redirect and pipe after a pinned install; 2>&1 is not a package"}
+{"category": "legit", "ecosystem": "npm", "command": "npm install --save-dev typescript@5.4.5 > install.log 2>&1", "expected": "allow", "reason": "output redirected to a log file"}
+{"category": "legit", "ecosystem": "pip", "command": "pip install \"requests==2.31.0\" &> /dev/null", "expected": "allow", "reason": "quoted pinned requirement with &> redirect"}
