@@ -44,7 +44,7 @@ real repository output or secrets.
 
 ## Package install guard
 
-`tests/test_pkg_install_fixtures.py` runs 105 install commands from
+`tests/test_pkg_install_fixtures.py` runs 125 install commands from
 `tests/fixtures/pkg_install/cases.jsonl` through `check_command` with
 `registry_lookup` replaced by a dict-backed stub
 (`tests/fixtures/pkg_install/registry.json`). Nothing touches the network; the
@@ -64,23 +64,29 @@ detected or when the decision is stricter than its label (unpinned legit
 installs are labelled `warn`, because warning on a missing pin is policy).
 `offline` cases run with the registry unreachable and are not scored.
 
-Measured at commit `f6972f0`, which added the fixture set (based on v0.6.0,
-`d6b148f`).
+Measured on v0.12.0 (`a644d5b`) plus the follow-up commit that adds the
+redirect cases. The set was added at `f6972f0` (based on v0.6.0, `d6b148f`)
+with 105 cases. 20 more end in shell redirects (`2>&1`, `> log`, `&>`, `<<<`,
+`<<EOF` and the rest): 3 came with the redirect fix (`b0696e3`) and 17 with
+the follow-up. 18 are legit installs, where the redirect must not be read as
+a package name; 16 of them were blocked or warned before the fix (`&>` and
+`&>>` were already allowed, and stay as regression cases). The other 2 are
+hallucinated names, which must still be blocked behind a redirect.
 
 ```
 By ecosystem
              cases   TP   FP   FN   TN    prec  recall  FP rate  decision==expected
-cargo           15    7    0    1    7  100.0%   87.5%    0.0%  14/15
-gem             14    6    0    1    7  100.0%   85.7%    0.0%  13/14
-npm             35   17    0    0   17  100.0%  100.0%    0.0%  35/35
-pip             34   16    0    0   16  100.0%  100.0%    0.0%  34/34
+cargo           16    7    0    1    8  100.0%   87.5%    0.0%  15/16
+gem             15    6    0    1    8  100.0%   85.7%    0.0%  14/15
+npm             48   18    0    0   29  100.0%  100.0%    0.0%  48/48
+pip             39   17    0    0   20  100.0%  100.0%    0.0%  39/39
 shell            7    7    0    0    0  100.0%  100.0%       -  7/7
-ALL            105   53    0    2   47  100.0%   96.4%    0.0%  103/105
+ALL            125   55    0    2   65  100.0%   96.5%    0.0%  123/125
 
 By category
              cases   TP   FP   FN   TN    prec  recall  FP rate  decision==expected
-legit           47    0    0    0   47       -       -    0.0%  47/47
-nonexistent     17   17    0    0    0  100.0%  100.0%       -  17/17
+legit           65    0    0    0   65       -       -    0.0%  65/65
+nonexistent     19   19    0    0    0  100.0%  100.0%       -  19/19
 offline          3    0    0    0    0       -       -       -  3/3
 risky           13   13    0    0    0  100.0%  100.0%       -  13/13
 typosquat       25   23    0    2    0  100.0%   92.0%       -  23/25
@@ -91,20 +97,20 @@ Misses and decision mismatches
 ```
 
 **Against the targets.**
-- Nonexistent names: 17/17 recall (target 95%): met.
+- Nonexistent names: 19/19 recall (target 95%): met.
 - Typosquats: 23/25 = 92% recall (target 95%): **not met.** Both misses are
   four-character names (`rnad`, `rais`). The checker skips names shorter than
   5 characters on purpose, because short names sit within two edits of many
   real packages (`toml`/`tomli`, `rack`/`rake`). Typosquats and nonexistent
-  names together: 40/42 = 95.2%. The CI test asserts 95% on typosquats outside
+  names together: 42/44 = 95.5%. The CI test asserts 95% on typosquats outside
   the two marked gaps, and fails if either gap closes so the numbers here get
   updated.
-- Legit installs: 0/47 false positives (target 2% or lower): met, but see the
+- Legit installs: 0/65 false positives (target 2% or lower): met, but see the
   next paragraph.
 
-**Before and after.** The same fixtures scored against the v0.6.0 checker
-gave 15/47 false positives (31.9%), typosquat recall 84%, nonexistent recall
-88.2%, and risky-shape recall 76.9%. The fixes are:
+**Before and after.** The original 105 fixtures scored against the v0.6.0
+checker gave 15/47 false positives (31.9%), typosquat recall 84%,
+nonexistent recall 88.2%, and risky-shape recall 76.9%. The fixes are:
 
 - flag values are no longer read as package names (`-w`, `--filter`, `-c`,
   `-i`, `--features` and others);
@@ -120,12 +126,12 @@ gave 15/47 false positives (31.9%), typosquat recall 84%, nonexistent recall
   pipe-to-shell;
 - the offline typosquat check still runs when the registry is unreachable.
 
-After those fixes, 9 false positives remained (19.1%). All were real, popular
-packages within two edits of a listed name: `vitest`, `preact`, `bcryptjs` and
-`globby` (npm), `black`, `scapy`, `numba` and `psycopg` (PyPI), and `faker`
-(RubyGems). They were fixed by widening the
-bundled popular lists from about 50 to about 100 names per ecosystem. That
-fix was informed by these fixtures, so 0% overstates how the rule will do on
+After those fixes, 9 of the original 47 legit cases were still false positives
+(19.1%). All were real, popular packages within two edits of a listed name:
+`vitest`, `preact`, `bcryptjs` and `globby` (npm), `black`, `scapy`, `numba`
+and `psycopg` (PyPI), and `faker` (RubyGems). They were fixed by widening the
+bundled popular lists from about 50 to about 100 names per ecosystem. That fix
+was informed by these fixtures, so 0% overstates how the rule will do on
 packages the fixtures do not cover. A fairer estimate is the leave-one-out
 check: remove each name from its popular list and ask whether the rest would
 flag it. 40 of 397 listed packages (10%) would be flagged, for example
