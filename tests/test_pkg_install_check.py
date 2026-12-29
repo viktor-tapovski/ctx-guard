@@ -464,6 +464,30 @@ class TestCheckCommand(unittest.TestCase):
         self.assertEqual(result.action, "block")
         self.assertIn("totally-fake-hallucinated-pkg-xyz", result.reason)
 
+    def test_nonexistent_package_behind_redirect_blocks_on_its_name_only(self):
+        # The block must come from the hallucinated name, not from redirect
+        # fragments ("2>", "install.log") read as extra packages.
+        for cmd, name in (
+            ("npm install react-native-super-grid-layout-pro 2>&1 | tail -5",
+             "react-native-super-grid-layout-pro"),
+            ("pip install fastapi-auto-crud-generator > install.log 2>&1",
+             "fastapi-auto-crud-generator"),
+        ):
+            with self.subTest(cmd=cmd):
+                looked_up = []
+
+                def fake_lookup(ecosystem, pkg):
+                    looked_up.append(pkg)
+                    return pic.RegistryInfo(exists=False)
+
+                with mock.patch("pkg_install_check.registry_lookup", side_effect=fake_lookup):
+                    result = pic.check_command(cmd)
+                self.assertEqual(result.action, "block")
+                self.assertEqual(looked_up, [name])
+                self.assertEqual(result.packages_checked, 1)
+                self.assertNotIn("2>", result.reason)
+                self.assertNotIn("install.log", result.reason)
+
     def test_one_real_one_fake_package_still_blocks_and_names_offender(self):
         def fake_urlopen(req, timeout=None):
             if "totally-fake" in req.full_url:

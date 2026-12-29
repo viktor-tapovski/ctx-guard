@@ -118,8 +118,8 @@
 {"category": "legit", "ecosystem": "npm", "command": "npm install react@18.3.1 2>&1 react-dom@18.3.1", "expected": "allow", "reason": "redirect between two packages"}
 {"category": "legit", "ecosystem": "pip", "command": "pip install requests==2.31.0 < /dev/null", "expected": "allow", "reason": "stdin redirect (<)"}
 {"category": "legit", "ecosystem": "pip", "command": "pip install requests==2.31.0 <<< y", "expected": "allow", "reason": "here-string (<<<)"}
-{"category": "nonexistent", "ecosystem": "npm", "command": "npm install react-native-super-grid-layout-pro 2>&1 | tail -5", "expected": "block", "reason": "hallucinated package still blocked behind 2>&1 | tail"}
-{"category": "nonexistent", "ecosystem": "pip", "command": "pip install fastapi-auto-crud-generator > install.log 2>&1", "expected": "block", "reason": "hallucinated package still blocked behind > log 2>&1"}
 {"category": "legit", "ecosystem": "pip", "command": "pip install requests==2.31.0 <<EOF", "expected": "allow", "reason": "heredoc start (<<EOF): the delimiter word is not a package"}
 {"category": "legit", "ecosystem": "cargo", "command": "cargo install ripgrep@14.1.0 2>&1 | tail -3", "expected": "allow", "reason": "stderr merged into a pipe after a cargo install"}
 {"category": "legit", "ecosystem": "gem", "command": "gem install rails -v 7.1.3 > install.log 2>&1", "expected": "allow", "reason": "output redirected after a gem -v pin"}
+{"category": "nonexistent", "ecosystem": "npm", "command": "npm install react-native-super-grid-layout-pro 2>&1 | tail -5", "expected": "block", "reason": "hallucinated package still blocked behind 2>&1 | tail"}
+{"category": "nonexistent", "ecosystem": "pip", "command": "pip install fastapi-auto-crud-generator > install.log 2>&1", "expected": "block", "reason": "hallucinated package still blocked behind > log 2>&1"}
